@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -22,20 +23,122 @@
   #note { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); pointer-events: none; }
   /* full screen where the browser cannot make a page full screen (an iPhone): the controls hidden, a small button brings them back */
   body.immersive #bar, body.immersive #readout { display: none; }
+  #black { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+  #bar label[hidden] { display: none; }
   #ui { position: fixed; right: 12px; top: 12px; display: none; background: var(--panel); color: var(--ink); border: 1px solid var(--line);
         border-radius: 8px; padding: 6px 10px; font: inherit; }
   body.immersive #ui { display: block; }
   body.nostats #readout { display: none; }
+  /* a comparison: the scene on the left under the one on the right, cut at the divider; the view's drags land on #pad, over both */
+  #left { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #pad { position: fixed; inset: 0; touch-action: none; }
+  #divider { position: fixed; top: 0; bottom: 0; width: 44px; margin-left: -22px; cursor: ew-resize; touch-action: none; }
+  #divider::before { content: ""; position: absolute; left: 21px; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, 0.85); box-shadow: 0 0 3px rgba(0, 0, 0, 0.7); }
+  #divider::after { content: "\2039\00a0\203A"; position: absolute; left: 4px; top: 50%; width: 36px; height: 36px; margin-top: -18px; border-radius: 50%; background: var(--panel);
+                    border: 1px solid rgba(255, 255, 255, 0.85); box-sizing: border-box; color: var(--ink); font: 18px/32px system-ui, sans-serif; text-align: center; }
+  .name { position: fixed; top: 12px; display: flex; align-items: center; gap: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 2px 4px 2px 10px; }
+  .name[hidden], #divider[hidden], #pad[hidden], #left[hidden] { display: none; }
+  .name span { font-weight: 600; padding: 4px 6px 4px 0; }
+  .name button { width: 30px; height: 30px; background: none; color: var(--ink); border: 0; border-radius: 6px; font: 18px/1 system-ui, sans-serif; cursor: pointer; }
+  .name button:hover { background: #2a2a2e; }
+  #nameLeft { left: 12px; }
+  #nameRight { right: 12px; }
+  body.immersive .name { display: none; }
+  body.compare #readout { top: 58px; }
 </style>
+<script>
+// A1 (first picture in a second): the stream's request leaves with the HTML, in parallel with the modules, not after the renderer is up
+// (cube-stream.js openCubeSource takes it when its url is the same one). Only the HEAD of the file is asked for (the header, the first key
+// frame and the first segment: ~0.95 MB of the product's stream, so 1 MB - more is bytes the first picture does not need and the modules'
+// share of a slow link); the tail is asked for when the modules have loaded (window.__tailGo, called by player.js as it starts; a 15 s fuse
+// otherwise) - a first segment longer than the head is then only a moment late, never stuck. Nothing here waits on a module.
+(function () {
+  try {
+    var s = new URLSearchParams(location.search).get("stream");
+    if (s && !/\.cube($|\?)/.test(s)) {
+      var u = new URL(s, location.href).href, HEAD = 1000000, e = { url: u, head: HEAD, go: null };
+      e.gate = new Promise(function (r) { e.go = r; });
+      setTimeout(e.go, 15000);
+      var req = fetch(u, { headers: { Range: "bytes=0-" + (HEAD - 1) } });
+      // A2 (the poster): the first frame, an 8-bit SDR preview, attached INSIDE the file ahead of the first cluster (media poster). The head's body is split in two (tee): one branch
+      // looks for it in the first 128 KB, the other is the player's, whole. Drawn ONLY for the default view: with anything in the URL that could change the picture (a camera, a move, a
+      // turn, a comparison, post, ...) there is no poster - a picture, then a jump to another, would be a lie. Waits on no module; the player retires it at its first live draw.
+      var plain = true;
+      new URLSearchParams(location.search).forEach(function (v, k) { if (!{ stream: 1, name: 1, scale: 1, timing: 1, sortms: 1, renderer: 1, cameras: 1, report: 1 }[k]) plain = false; });
+      e.resp = plain ? req.then(function (r) {
+        if (!r.body || !(r.status === 206 || r.status === 200)) return r;
+        var pair = r.body.tee();
+        scanPoster(pair[0]);
+        return new Response(pair[1], { status: r.status, statusText: r.statusText, headers: r.headers });
+      }) : req;
+      e.resp.catch(function () { /* the player's own open reports it */ });
+      window.__earlyStream = e;
+      window.__tailGo = e.go;
+      // the poster: a RIFF/WEBP image in the first 128 KB (the RIFF header gives its exact length: no Matroska parser here)
+      var LIMIT = 131072;
+      function scanPoster(body) {
+        var reader = body.getReader(), buf = new Uint8Array(0);
+        (function pump() {
+          reader.read().then(function (x) {
+            if (x.done) return;
+            var n = new Uint8Array(buf.length + x.value.length); n.set(buf); n.set(x.value, buf.length); buf = n;
+            for (var i = 0; i + 12 <= buf.length; i++) {
+              if (buf[i] === 82 && buf[i + 1] === 73 && buf[i + 2] === 70 && buf[i + 3] === 70 && buf[i + 8] === 87 && buf[i + 9] === 69 && buf[i + 10] === 66 && buf[i + 11] === 80) {
+                var end = i + 8 + (buf[i + 4] | buf[i + 5] << 8 | buf[i + 6] << 16) + buf[i + 7] * 16777216;
+                if (end > LIMIT) { reader.cancel(); return; }
+                if (buf.length >= end) { reader.cancel(); showPoster(buf.slice(i, end)); return; }
+                break;
+              }
+            }
+            if (buf.length >= LIMIT) { reader.cancel(); return; }
+            pump();
+          }).catch(function () { /* no poster */ });
+        })();
+      }
+      function showPoster(bytes) {
+        createImageBitmap(new Blob([bytes], { type: "image/webp" })).then(function (bmp) {
+          var c = document.createElement("canvas"), lab = document.createElement("div");
+          c.id = "poster"; c.width = bmp.width; c.height = bmp.height;
+          c.style.cssText = "position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000";
+          c.getContext("2d").drawImage(bmp, 0, 0);
+          lab.id = "posterLabel"; lab.textContent = "poster (SDR preview)";
+          lab.style.cssText = "position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:5;background:rgba(18,18,20,.86);color:#9a9aa0;border:1px solid #2a2a2e;border-radius:8px;padding:4px 10px;font:12px system-ui,sans-serif";
+          var put = function () { document.body.insertBefore(c, document.body.firstChild); document.body.appendChild(lab); performance.mark("poster-drawn"); };
+          if (document.body) put(); else document.addEventListener("DOMContentLoaded", put);
+          window.__posterGone = function () { c.remove(); lab.remove(); window.__posterGone = null; };
+        }).catch(function () { /* not an image the browser takes: no poster */ });
+      }
+    }
+  } catch (err) { /* the player fetches it itself */ }
+})();
+</script>
+
+
+
+
+
+
+
+
+<link rel="modulepreload" href="./spark-webgl2-3AOSTPWQ.js">
+<link rel="preload" as="fetch" type="application/wasm" crossorigin href="./media_core.wasm">
 </head>
 <body>
+<canvas id="left" aria-label="The scene on the left, drawn live" hidden></canvas>
 <canvas id="view" tabindex="0" aria-label="The cube, drawn live"></canvas>
+<div id="pad" hidden></div>
+<div id="divider" role="separator" aria-label="Drag to compare the two scenes" hidden></div>
+<div id="nameLeft" class="name" hidden><span></span><button type="button" hidden>&times;</button></div>
+<div id="nameRight" class="name" hidden><span></span><button type="button" hidden>&times;</button></div>
 <div id="readout" aria-live="polite"></div>
 <div id="note">Loading ...</div>
+<div id="black" aria-hidden="true"></div>
 <div id="bar">
   <button id="play" type="button" aria-pressed="true">Pause</button>
   <input id="time" type="range" min="0" max="0" step="0.01" value="0" aria-label="The moment">
   <label>Camera <select id="cam" aria-label="Go to one of the original cameras"></select></label>
+  <label id="tourBox" hidden>Tour <select id="tour" aria-label="A tour of the scene: the camera moves, the video plays on as it is set">
+    <option value="-1" selected>Off</option></select></label>
   <label>Render <select id="scale" aria-label="Render resolution: Auto (the render governor) or a fixed share of the screen's own pixels">
     <option value="auto" selected>Auto</option><option value="0.5">50 %</option><option value="0.75">75 %</option><option value="1">100 %</option>
     <option value="1.5">150 %</option><option value="2">200 %</option></select></label>
@@ -46,8 +149,9 @@
   <button id="stats" type="button" aria-pressed="true">Stats</button>
   <button id="full" type="button">Full screen</button>
   <button id="immersion" type="button" hidden>Immersion</button>
+  <button id="scenes" type="button" hidden>Scenes</button>
 </div>
 <button id="ui" type="button" aria-label="Show the controls">Controls</button>
-<script type="module" src="./player.js"></script>
+<script type="module" src="./player.js?v=b30f2ad485"></script>
 </body>
 </html>
