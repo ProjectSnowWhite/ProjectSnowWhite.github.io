@@ -20,7 +20,7 @@
   #readout { position: fixed; left: 12px; top: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
              font: 12px/1.45 ui-monospace, monospace; white-space: pre; color: var(--muted); }
   #note span:not(:empty) { max-width: 80%; padding: 6px 12px; border-radius: 5px; background: rgba(18, 21, 24, .85); color: #e5e8eb; }
-  #note { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); pointer-events: none; }
+  #note { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); pointer-events: none; padding: 0 16px; text-align: center; overflow-wrap: anywhere; box-sizing: border-box; }
   /* full screen where the browser cannot make a page full screen (an iPhone): the controls hidden, a small button brings them back */
   body.immersive #bar, body.immersive #readout { display: none; }
   #rig { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -31,13 +31,16 @@
   #more > div { position: absolute; right: 0; bottom: calc(100% + 14px); width: max-content; display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
   #black { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
   #bar label[hidden] { display: none; }
+  /* a scene that did not open: no controls but the way back */
+  body.failed #bar > :not(#scenes), body.failed #readout, body.failed #bar:not(:has(> #scenes:not([hidden]))) { display: none !important; }
+  body.failed #bar { right: auto; }
   /* a small screen (a phone, upright or on its side): one thin line, Play and the time line, until its button is tapped - the picture is what is looked at */
   #fold { display: none; }
   #bar label, #bar select { max-width: 100%; min-width: 0; box-sizing: border-box; }
   @media (max-width: 640px), (max-height: 500px) {
     #bar { bottom: calc(6px + env(safe-area-inset-bottom)); left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right)); padding: 4px 6px; }
     body:not(.open) #bar { flex-wrap: nowrap; }
-    body:not(.open, .film) #bar > :not(#play, #time, #goOn, #fold) { display: none; }
+    body:not(.open, .film, .failed) #bar > :not(#play, #time, #goOn, #fold) { display: none; }
     body:not(.film) #fold { display: block; order: 1; min-width: 40px; }
     body.open #time { flex-basis: 40%; }
     body.open #bar > :not(#play, #time, #at, #fold) { order: 2; }
@@ -134,7 +137,7 @@
   } catch (err) { /* the player fetches it itself */ }
 })();
 </script>
-<link rel="modulepreload" href="./spark-webgl2-CEKUUXL6.js">
+<link rel="modulepreload" href="./spark-webgl2-ULYESWYD.js">
 <link rel="preload" as="fetch" type="application/wasm" crossorigin href="./media_core.wasm">
 <style>#readout,#stats{display:none!important}</style>
 </head>
@@ -182,6 +185,6 @@
   </div></details>
 </div>
 <button id="ui" type="button" aria-label="Show the controls">Controls</button>
-<script type="module" src="./player.js?v=6426b3ed0b"></script>
+<script type="module" src="./player.js?v=52a47be3bf"></script>
 </body>
 </html>
