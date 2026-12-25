@@ -20,11 +20,21 @@
   #time { flex: 1 1 200px; min-width: 120px; }
   #readout { position: fixed; left: 12px; top: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
              font: 12px/1.45 ui-monospace, monospace; white-space: pre; color: var(--muted); }
+  #note span:not(:empty) { max-width: 80%; padding: 6px 12px; border-radius: 5px; background: rgba(18, 21, 24, .85); color: #e5e8eb; }
   #note { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); pointer-events: none; }
   /* full screen where the browser cannot make a page full screen (an iPhone): the controls hidden, a small button brings them back */
   body.immersive #bar, body.immersive #readout { display: none; }
+  #rig { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #rig[hidden], body.immersive #rig { display: none; }
+  #more { position: relative; }
+  #more summary { list-style: none; background: #1d1d21; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  #more summary::-webkit-details-marker { display: none; }
+  #more > div { position: absolute; right: 0; bottom: calc(100% + 14px); width: max-content; display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
   #black { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
   #bar label[hidden] { display: none; }
+  /* a film that is only watched (film-only.js): Play, its time line, Full screen */
+  body.film #bar > :not(#play, #time, #at, #full), body.film #readout, body:not(.film) #at { display: none; }
+  #at { color: var(--muted); font-variant-numeric: tabular-nums; }
   #ui { position: fixed; right: 12px; top: 12px; display: none; background: var(--panel); color: var(--ink); border: 1px solid var(--line);
         border-radius: 8px; padding: 6px 10px; font: inherit; }
   body.immersive #ui { display: block; }
@@ -55,7 +65,7 @@
 (function () {
   try {
     var s = new URLSearchParams(location.search).get("stream");
-    if (s && !/\.cube($|\?)/.test(s)) {
+    if (s && !/\.cube($|\?)|^local:/.test(s)) {
       var u = new URL(s, location.href).href, HEAD = 1000000, e = { url: u, head: HEAD, go: null };
       e.gate = new Promise(function (r) { e.go = r; });
       setTimeout(e.go, 15000);
@@ -120,13 +130,14 @@
 
 
 
-<link rel="modulepreload" href="./spark-webgl2-W6PJIBSJ.js">
+<link rel="modulepreload" href="./spark-webgl2-IWPNVCPL.js">
 <link rel="preload" as="fetch" type="application/wasm" crossorigin href="./media_core.wasm">
 <style>#readout,#stats{display:none!important}</style>
 </head>
 <body class="nostats">
 <canvas id="left" aria-label="The scene on the left, drawn live" hidden></canvas>
 <canvas id="view" tabindex="0" aria-label="The cube, drawn live"></canvas>
+<canvas id="rig" aria-hidden="true" hidden></canvas>
 <div id="pad" hidden></div>
 <div id="divider" role="separator" aria-label="Drag to compare the two scenes" hidden></div>
 <div id="nameLeft" class="name" hidden><span></span><button type="button" hidden>&times;</button></div>
@@ -137,6 +148,7 @@
 <div id="bar">
   <button id="play" type="button" aria-pressed="true">Pause</button>
   <input id="time" type="range" min="0" max="0" step="0.01" value="0" aria-label="The moment">
+  <span id="at"></span>
   <label>Camera <select id="cam" aria-label="Go to one of the original cameras"></select></label>
   <label id="tourBox" hidden>Tour <select id="tour" aria-label="A tour of the scene: the camera moves, the video plays on as it is set">
     <option value="-1" selected>Off</option></select></label>
@@ -147,12 +159,24 @@
     <option value="0">0 (base colour)</option><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option></select></label>
   <label>Speed <select id="speed" aria-label="Playback speed">
     <option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1x</option></select></label>
+  <button id="goOn" type="button" hidden>Go on with the tour</button>
+  <button id="edit" type="button">Edit a tour</button>
   <button id="stats" type="button" aria-pressed="true">Stats</button>
   <button id="full" type="button">Full screen</button>
   <button id="immersion" type="button" hidden>Immersion</button>
   <button id="scenes" type="button" hidden>Scenes</button>
+  <details id="more"><summary>More</summary><div>
+    <label>Drag to <select id="nav" aria-label="What a drag does"><option value="fly" selected>look around (2)</option><option value="orbit">orbit the scene (1)</option></select></label>
+    <button id="frame" type="button">Show the whole scene (F)</button>
+    <button id="rigButton" type="button" aria-pressed="false">Show the cameras (C)</button>
+    <button id="shot" type="button">Save the picture (P)</button>
+    <button id="report" type="button">Report this moment (M)</button>
+    <button id="empty" type="button" hidden>Empty the films kept on this disk</button>
+    <button id="open" type="button">Open a film or a tour (O)</button>
+    <input id="file" type="file" accept=".mkv,.mp4,.cube,.json" aria-label="A film or a tour file" hidden>
+  </div></details>
 </div>
 <button id="ui" type="button" aria-label="Show the controls">Controls</button>
-<script type="module" src="./player.js?v=3265c3be65"></script>
+<script type="module" src="./player.js?v=25856cdbc5"></script>
 </body>
 </html>
