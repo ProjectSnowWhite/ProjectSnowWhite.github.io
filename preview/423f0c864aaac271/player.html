@@ -24,6 +24,9 @@
   #note { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); pointer-events: none; padding: 0 16px; text-align: center; overflow-wrap: anywhere; box-sizing: border-box; }
   /* full screen where the browser cannot make a page full screen (an iPhone): the controls hidden, a small button brings them back */
   body.immersive #bar, body.immersive #readout { display: none; }
+  #still { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #still[hidden] { display: none; }
+  #drawn { display: none; }
   #rig { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   #rig[hidden], body.immersive #rig { display: none; }
   #more { position: relative; }
@@ -45,6 +48,7 @@
     body:not(.film) #fold { display: block; order: 1; min-width: 40px; }
     body.open #time { flex-basis: 40%; }
     body.open #bar > :not(#play, #time, #at, #fold) { order: 2; }
+    body.open:not(.film) #drawn { display: block; flex-basis: 100%; color: var(--muted); font-size: 12px; order: 3 !important; }
     #more { position: static; }
     #more > div { left: 0; right: 0; bottom: calc(100% + 6px); width: auto; justify-items: start; }
   }
@@ -146,13 +150,14 @@
 
 
 
-<link rel="modulepreload" href="./spark-webgl2-OLECZIMW.js">
+<link rel="modulepreload" href="./spark-webgl2-6MG57476.js">
 <link rel="preload" as="fetch" type="application/wasm" crossorigin href="./media_core.wasm">
 <style>#readout,#stats{display:none!important}</style>
 </head>
 <body class="nostats">
 <canvas id="left" aria-label="The scene on the left, drawn live" hidden></canvas>
 <canvas id="view" tabindex="0" aria-label="The cube, drawn live"></canvas>
+<canvas id="still" aria-hidden="true" hidden></canvas>
 <canvas id="rig" aria-hidden="true" hidden></canvas>
 <div id="pad" hidden></div>
 <div id="divider" role="separator" aria-label="Drag to compare the two scenes" hidden></div>
@@ -192,8 +197,9 @@
     <button id="open" type="button">Open a film or a tour (O)</button>
     <input id="file" type="file" accept=".mkv,.mp4,.cube,.json" aria-label="A film or a tour file" hidden>
   </div></details>
+  <span id="drawn"></span>
 </div>
 <button id="ui" type="button" aria-label="Show the controls">Controls</button>
-<script type="module" src="./player.js?v=03e19dd8a6"></script>
+<script type="module" src="./player.js?v=a5dd720440"></script>
 </body>
 </html>
